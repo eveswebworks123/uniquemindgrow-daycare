@@ -28,7 +28,7 @@ const LoginScreen = React.memo(() => {
             let result;
             if (isRegistering) {
                 // Register as parent by default
-                result = await register(email, password, 'parent', name);
+                result = await register(email, password, name);
             } else {
                 result = await login(email, password);
             }

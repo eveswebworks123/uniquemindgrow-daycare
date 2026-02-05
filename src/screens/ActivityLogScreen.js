@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
-import { View, FlatList, StyleSheet, Text, ActivityIndicator } from 'react-native';
+import { View, StyleSheet, Text, ActivityIndicator } from 'react-native';
+import { FlashList } from "@shopify/flash-list";
 import ScreenWrapper from '../components/ScreenWrapper';
 import Header from '../components/Header';
 import InfoCard from '../components/InfoCard';
@@ -56,11 +57,12 @@ const ActivityLogScreen = ({ route }) => {
     return (
         <ScreenWrapper>
             <Header title="Daily Activity" showBack={!!route.params?.childId} />
-            <FlatList
+            <FlashList
                 data={data}
                 keyExtractor={item => item.id}
                 renderItem={renderItem}
                 contentContainerStyle={styles.list}
+                estimatedItemSize={120}
                 ListEmptyComponent={
                     <View style={{ alignItems: 'center', marginTop: 50, opacity: 0.5 }}>
                         <Text style={{ fontSize: 60, marginBottom: 10 }}>📝</Text>

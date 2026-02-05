@@ -1,8 +1,9 @@
 import React, { useEffect, useState } from 'react';
-import { View, ScrollView, StyleSheet, Text } from 'react-native';
+import { View, ScrollView, StyleSheet, Text, TouchableOpacity } from 'react-native';
 import ScreenWrapper from '../components/ScreenWrapper';
 import Header from '../components/Header';
 import InfoCard from '../components/InfoCard';
+import { Image } from 'expo-image';
 import { useAuth } from '../context/AuthContext';
 import { useData } from '../context/DataContext';
 import { COLORS, SIZES } from '../constants/theme';
@@ -10,33 +11,50 @@ import { Ionicons } from '@expo/vector-icons';
 
 const ParentDashboard = React.memo(({ navigation }) => {
     const { user, logout } = useAuth();
-    const { getChildById, activities, notices, attendance } = useData();
-    const [child, setChild] = useState(null);
+    const { childrenData, activities, notices, attendance, messages } = useData();
+    const [selectedChild, setSelectedChild] = useState(null);
 
     useEffect(() => {
-        if (user && user.childId) {
-            const childData = getChildById(user.childId);
-            setChild(childData);
+        // If the parent has children, default to the first one
+        if (childrenData.length > 0) {
+            setSelectedChild(childrenData[0]);
         }
-    }, [user]);
+    }, [childrenData]);
 
-    if (!child) {
+    // Filter messages for this parent
+    const myMessages = messages.filter(m =>
+        m.receiverId === user.uid || m.type === 'broadcast'
+    );
+
+    if (childrenData.length === 0) {
+        return (
+            <ScreenWrapper>
+                <Header title="My Daycare" rightComponent={<Ionicons name="log-out-outline" size={24} color={COLORS.danger} onPress={logout} />} />
+                <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center', padding: 20 }}>
+                    <Ionicons name="happy-outline" size={80} color={COLORS.textLight} />
+                    <Text style={{ fontSize: 18, marginTop: 20, textAlign: 'center', color: COLORS.text }}>Welcome! Please contact Admin to link your children to your account.</Text>
+                </View>
+            </ScreenWrapper>
+        );
+    }
+
+    if (!selectedChild) {
         return (
             <ScreenWrapper>
                 <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center' }}>
-                    <Text>Loading Profile...</Text>
+                    <Text>Loading Dashboard...</Text>
                 </View>
             </ScreenWrapper>
         );
     }
 
     // Get today's attendance
-    const today = '2023-10-26'; // Mock date for demo
-    const todayAttendance = attendance[today]?.[child.id] || 'Not marked';
+    const today = new Date().toISOString().split('T')[0];
+    const todayAttendance = attendance[today]?.[selectedChild.id] || 'Not marked';
 
     // Get recent activity
     const recentActivity = activities
-        .filter(a => a.childId === child.id)
+        .filter(a => a.childId === selectedChild.id)
         .sort((a, b) => new Date(b.date) - new Date(a.date))[0];
 
     return (
@@ -53,15 +71,38 @@ const ParentDashboard = React.memo(({ navigation }) => {
                 }
             />
             <ScrollView contentContainerStyle={styles.container}>
+                {/* Child Mini Switcher (if multiple) */}
+                {childrenData.length > 1 && (
+                    <View style={styles.switcher}>
+                        <ScrollView horizontal showsHorizontalScrollIndicator={false}>
+                            {childrenData.map(c => (
+                                <TouchableOpacity
+                                    key={c.id}
+                                    onPress={() => setSelectedChild(c)}
+                                    style={[styles.switchTab, selectedChild.id === c.id && styles.activeTab]}
+                                >
+                                    <Text style={[styles.switchText, selectedChild.id === c.id && styles.activeSwitchText]}>{c.name}</Text>
+                                </TouchableOpacity>
+                            ))}
+                        </ScrollView>
+                    </View>
+                )}
+
                 {/* Child Summary */}
                 <InfoCard style={styles.childCard}>
                     <View style={styles.childHeader}>
                         <View style={styles.avatarPlaceholder}>
-                            <Ionicons name="person" size={40} color={COLORS.surface} />
+                            <Image
+                                style={styles.avatarImage}
+                                source={selectedChild.photo || 'https://via.placeholder.com/150'}
+                                placeholder={require('../../assets/icon.png')}
+                                contentFit="cover"
+                                transition={500}
+                            />
                         </View>
-                        <View>
-                            <Text style={styles.childName}>{child.name}</Text>
-                            <Text style={styles.childDetail}>{child.class} • {child.age}</Text>
+                        <View style={{ alignItems: 'center' }}>
+                            <Text style={styles.childName}>{selectedChild.name}</Text>
+                            <Text style={styles.childDetail}>{selectedChild.class} • {selectedChild.age}</Text>
                         </View>
                     </View>
                 </InfoCard>
@@ -102,8 +143,24 @@ const ParentDashboard = React.memo(({ navigation }) => {
                     <Text style={styles.emptyText}>No activities logged yet.</Text>
                 )}
 
-                {/* Notices */}
-                <Text style={styles.sectionTitle}>Notices</Text>
+                {/* Messages Inbox */}
+                <Text style={styles.sectionTitle}>Messages from Admin</Text>
+                {myMessages.length > 0 ? myMessages.slice(0, 3).map(msg => (
+                    <InfoCard
+                        key={msg.id}
+                        title={msg.title}
+                        subtext={msg.timestamp?.toDate ? msg.timestamp.toDate().toLocaleDateString() : 'Recent'}
+                        icon={<Ionicons name="mail" size={20} color={msg.type === 'broadcast' ? COLORS.primary : COLORS.secondary} />}
+                        style={{ borderLeftWidth: 4, borderLeftColor: msg.type === 'broadcast' ? COLORS.primary : COLORS.secondary }}
+                    >
+                        <Text style={styles.activityDesc}>{msg.message}</Text>
+                    </InfoCard>
+                )) : (
+                    <Text style={styles.emptyText}>No messages yet.</Text>
+                )}
+
+                {/* Notices (Legacy or separate system) */}
+                {notices.length > 0 && <Text style={styles.sectionTitle}>Old Notices</Text>}
                 {notices.slice(0, 1).map(notice => (
                     <InfoCard
                         key={notice.id}
@@ -115,11 +172,11 @@ const ParentDashboard = React.memo(({ navigation }) => {
                     </InfoCard>
                 ))}
 
-                {/* Enrolled Services (Mocked for now based on child needs) */}
+                {/* Enrolled Services */}
                 <Text style={styles.sectionTitle}>Enrolled Services</Text>
                 <View style={styles.servicesContainer}>
                     <View style={styles.serviceChip}>
-                        <Text style={styles.serviceText}>{child.specialNeeds || 'General Care'}</Text>
+                        <Text style={styles.serviceText}>{selectedChild.specialNeeds || 'General Care'}</Text>
                     </View>
                     <View style={styles.serviceChip}>
                         <Text style={styles.serviceText}>Standard Meal Plan</Text>
@@ -131,7 +188,7 @@ const ParentDashboard = React.memo(({ navigation }) => {
                     <Ionicons name="alert-circle" size={24} color={COLORS.danger} />
                     <View style={{ marginLeft: 12 }}>
                         <Text style={{ fontWeight: 'bold', color: COLORS.danger }}>Emergency Contact</Text>
-                        <Text>{child.emergencyContact || 'Not set'}</Text>
+                        <Text>{selectedChild.emergencyContact || 'Not set'}</Text>
                     </View>
                 </View>
 
@@ -143,6 +200,29 @@ const ParentDashboard = React.memo(({ navigation }) => {
 const styles = StyleSheet.create({
     container: {
         padding: SIZES.padding,
+    },
+    switcher: {
+        marginBottom: 16,
+    },
+    switchTab: {
+        paddingHorizontal: 16,
+        paddingVertical: 8,
+        borderRadius: 20,
+        backgroundColor: COLORS.surface,
+        marginRight: 10,
+        borderWidth: 1,
+        borderColor: COLORS.border,
+    },
+    activeTab: {
+        backgroundColor: COLORS.primary,
+        borderColor: COLORS.primary,
+    },
+    switchText: {
+        color: COLORS.textLight,
+        fontWeight: 'bold',
+    },
+    activeSwitchText: {
+        color: COLORS.surface,
     },
     childCard: {
         backgroundColor: COLORS.primary,
@@ -164,12 +244,15 @@ const styles = StyleSheet.create({
         width: 100,
         height: 100,
         borderRadius: 50,
-        backgroundColor: COLORS.background, // White bg for contrast
-        justifyContent: 'center',
-        alignItems: 'center',
+        backgroundColor: COLORS.background,
+        overflow: 'hidden',
         marginBottom: 16,
         borderWidth: 4,
         borderColor: 'rgba(255,255,255,0.3)'
+    },
+    avatarImage: {
+        width: '100%',
+        height: '100%',
     },
     childName: {
         fontSize: 24, // Larger

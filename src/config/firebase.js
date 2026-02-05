@@ -1,7 +1,8 @@
-import { initializeApp } from 'firebase/app';
-import { getAuth } from 'firebase/auth';
+import { initializeApp, getApps, getApp } from 'firebase/app';
+import { initializeAuth, getReactNativePersistence, getAuth } from 'firebase/auth';
 import { getFirestore } from 'firebase/firestore';
 import { getStorage } from 'firebase/storage';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 
 // Access Expo environment variables directly
 const firebaseConfig = {
@@ -19,10 +20,22 @@ if (!firebaseConfig.apiKey || firebaseConfig.apiKey === 'replace_with_your_api_k
     console.warn('Firebase API Key is missing! Please configure your .env file.');
 }
 
-const app = initializeApp(firebaseConfig);
+// Singleton App initialization
+const app = getApps().length === 0 ? initializeApp(firebaseConfig) : getApp();
 
-// Initialize Services
-export const auth = getAuth(app);
+// Singleton Auth initialization with React Native Persistence
+let auth;
+try {
+    // Check if auth is already initialized
+    auth = getAuth(app);
+} catch (error) {
+    // If not, initialize it with AsyncStorage persistence
+    auth = initializeAuth(app, {
+        persistence: getReactNativePersistence(AsyncStorage)
+    });
+}
+
+export { auth };
 export const db = getFirestore(app);
 export const storage = getStorage(app);
 

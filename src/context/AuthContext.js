@@ -9,9 +9,10 @@ import {
     signInWithEmailAndPassword,
     signOut,
     onAuthStateChanged,
-    createUserWithEmailAndPassword
+    createUserWithEmailAndPassword,
+    sendPasswordResetEmail
 } from 'firebase/auth';
-import { doc, getDoc, setDoc } from 'firebase/firestore';
+import { doc, onSnapshot, setDoc } from 'firebase/firestore';
 
 const AuthContext = createContext();
 
@@ -21,29 +22,50 @@ export const AuthProvider = ({ children }) => {
     const [error, setError] = useState(null);
 
     useEffect(() => {
+        let unsubscribeProfile = null;
+
         // Listen for auth state changes
-        const unsubscribe = onAuthStateChanged(auth, async (firebaseUser) => {
+        const unsubscribeAuth = onAuthStateChanged(auth, async (firebaseUser) => {
+            // Clean up previous profile listener if it exists
+            if (unsubscribeProfile) {
+                unsubscribeProfile();
+                unsubscribeProfile = null;
+            }
+
             if (firebaseUser) {
-                // Fetch user role and additional data from Firestore
-                try {
-                    const userDoc = await getDoc(doc(db, 'users', firebaseUser.uid));
-                    if (userDoc.exists()) {
-                        setUser({ ...firebaseUser, ...userDoc.data() });
-                    } else {
-                        // Fallback if no firestore doc exists yet (e.g. just signed up)
+                setLoading(true);
+                setError(null);
+
+                // Fetch user role and additional data from Firestore with real-time sync
+                // This allows using local cache immediately if offline
+                unsubscribeProfile = onSnapshot(doc(db, 'users', firebaseUser.uid),
+                    (userDoc) => {
+                        if (userDoc.exists()) {
+                            setUser({ ...firebaseUser, ...userDoc.data() });
+                        } else {
+                            setUser(firebaseUser);
+                        }
+                        setLoading(false);
+                    },
+                    (err) => {
+                        console.error("Error syncing user data:", err);
+                        // If it's a permission error, it's likely the rules or document missing
+                        // But we still have the firebaseUser (Auth)
+                        setError("Profile sync issue: " + err.message);
                         setUser(firebaseUser);
+                        setLoading(false);
                     }
-                } catch (err) {
-                    console.error("Error fetching user data:", err);
-                    setUser(firebaseUser);
-                }
+                );
             } else {
                 setUser(null);
+                setLoading(false);
             }
-            setLoading(false);
         });
 
-        return unsubscribe;
+        return () => {
+            unsubscribeAuth();
+            if (unsubscribeProfile) unsubscribeProfile();
+        };
     }, []);
 
     const login = async (email, password) => {
@@ -65,14 +87,14 @@ export const AuthProvider = ({ children }) => {
         }
     };
 
-    const register = async (email, password, role = 'parent', name = '') => {
+    const register = async (email, password, name = '') => {
         setError(null);
         try {
             const cred = await createUserWithEmailAndPassword(auth, email, password);
-            // Create user doc
+            // Create user doc - Role is hardcoded to 'parent' for security
             await setDoc(doc(db, 'users', cred.user.uid), {
                 email,
-                role,
+                role: 'parent',
                 name,
                 createdAt: new Date().toISOString()
             });
@@ -93,6 +115,17 @@ export const AuthProvider = ({ children }) => {
             await signOut(auth);
         } catch (err) {
             console.error(err);
+        }
+    };
+
+    const forgotPassword = async (email) => {
+        setError(null);
+        try {
+            await sendPasswordResetEmail(auth, email);
+            return { success: true };
+        } catch (err) {
+            setError(err.message);
+            return { success: false, msg: err.message };
         }
     };
 
@@ -129,6 +162,7 @@ export const AuthProvider = ({ children }) => {
         login,
         register,
         logout,
+        forgotPassword,
         uploadImage,
         updateProfileImage,
         error

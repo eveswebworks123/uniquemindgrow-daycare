@@ -11,7 +11,7 @@ import { Ionicons } from '@expo/vector-icons';
 
 const AdminDashboard = ({ navigation }) => {
     const { logout, user } = useAuth();
-    const { childrenData, notices, addNotice } = useData();
+    const { childrenData, notices, parents } = useData();
     const [noticeTitle, setNoticeTitle] = useState('');
     const [noticeMsg, setNoticeMsg] = useState('');
 
@@ -20,15 +20,30 @@ const AdminDashboard = ({ navigation }) => {
             Alert.alert('Error', 'Please enter title and message');
             return;
         }
-        addNotice({
-            id: Date.now().toString(),
-            title: noticeTitle,
-            message: noticeMsg,
-            date: new Date().toISOString().split('T')[0]
-        });
-        setNoticeTitle('');
-        setNoticeMsg('');
-        Alert.alert('Success', 'Notice posted successfully');
+        // Using the new messaging system for broadcast notices
+        Alert.alert(
+            'Confirm',
+            'Post this as a broadcast notice to all parents?',
+            [
+                { text: 'Cancel' },
+                {
+                    text: 'Post',
+                    onPress: async () => {
+                        try {
+                            // In a real app, notice might be separate, 
+                            // but here we use the specialized messaging system
+                            navigation.navigate('Messaging', {
+                                receiverId: 'broadcast',
+                                initialTitle: noticeTitle,
+                                initialMessage: noticeMsg
+                            });
+                        } catch (err) {
+                            Alert.alert('Error', 'Failed to initiate notice');
+                        }
+                    }
+                }
+            ]
+        );
     };
 
     return (
@@ -57,14 +72,12 @@ const AdminDashboard = ({ navigation }) => {
                         <Text style={styles.statLabel}>Children</Text>
                     </InfoCard>
                     <InfoCard style={styles.statCard}>
-                        <Text style={styles.statValue}>{/* Mock Parents Count - based on unique parent IDs if possible, else distinct count */
-                            childrenData.length// Placeholder for Parents
-                        }</Text>
+                        <Text style={styles.statValue}>{parents.length}</Text>
                         <Text style={styles.statLabel}>Parents</Text>
                     </InfoCard>
                     <InfoCard style={styles.statCard}>
-                        <Text style={styles.statValue}>12</Text>
-                        <Text style={styles.statLabel}>Staff</Text>
+                        <Text style={styles.statValue}>1</Text>
+                        <Text style={styles.statLabel}>Admin</Text>
                     </InfoCard>
                 </View>
 
@@ -78,11 +91,18 @@ const AdminDashboard = ({ navigation }) => {
                         onPress={() => navigation.navigate('Children', { screen: 'AddChild' })}
                     />
                     <CustomButton
-                        title="Add Staff"
+                        title="Parents"
                         type="secondary"
                         style={styles.actionBtn}
                         textStyle={{ fontSize: 12 }}
-                        onPress={() => Alert.alert('Coming Soon', 'Staff management coming soon')}
+                        onPress={() => navigation.navigate('ParentManagement')}
+                    />
+                    <CustomButton
+                        title="Broadcast"
+                        type="outline"
+                        style={styles.actionBtn}
+                        textStyle={{ fontSize: 12 }}
+                        onPress={() => navigation.navigate('Messaging', { receiverId: 'broadcast' })}
                     />
                     <CustomButton
                         title="Services"
@@ -92,11 +112,11 @@ const AdminDashboard = ({ navigation }) => {
                         onPress={() => navigation.navigate('Services')}
                     />
                     <CustomButton
-                        title="Notices"
+                        title="Settings"
                         type="outline"
                         style={styles.actionBtn}
                         textStyle={{ fontSize: 12 }}
-                        onPress={() => Alert.alert('Scroll Down', 'Use the form below')}
+                        onPress={() => navigation.navigate('Settings')}
                     />
                 </View>
 

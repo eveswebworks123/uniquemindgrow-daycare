@@ -1,6 +1,18 @@
-import React, { createContext, useState, useContext, useEffect } from 'react';
+import React, { createContext, useState, useContext, useEffect, useCallback } from 'react';
 import { db } from '../config/firebase';
-import { collection, query, where, onSnapshot, addDoc, serverTimestamp, orderBy } from 'firebase/firestore';
+import {
+    collection,
+    query,
+    where,
+    onSnapshot,
+    addDoc,
+    serverTimestamp,
+    orderBy,
+    doc,
+    updateDoc,
+    deleteDoc,
+    getDocs
+} from 'firebase/firestore';
 import { useAuth } from './AuthContext';
 
 const DataContext = createContext();
@@ -11,6 +23,8 @@ export const DataProvider = ({ children }) => {
     const [notices, setNotices] = useState([]);
     const [attendance, setAttendance] = useState({});
     const [activities, setActivities] = useState([]);
+    const [messages, setMessages] = useState([]);
+    const [parents, setParents] = useState([]);
 
     // Fetch Children
     useEffect(() => {
@@ -31,6 +45,40 @@ export const DataProvider = ({ children }) => {
             setChildrenData(kids);
         }, (err) => console.log('Error fetching children:', err));
 
+        return unsubscribe;
+    }, [user]);
+
+    // Fetch Parents (Admin Only)
+    useEffect(() => {
+        if (!user || user.role !== 'admin') return;
+
+        const q = query(collection(db, 'users'), where('role', '==', 'parent'));
+        const unsubscribe = onSnapshot(q, (snapshot) => {
+            setParents(snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() })));
+        }, (err) => console.log('Error fetching parents:', err));
+        return unsubscribe;
+    }, [user]);
+
+    // Fetch Messages
+    useEffect(() => {
+        if (!user) return;
+
+        let q;
+        if (user.role === 'admin') {
+            // Admin sees all messages
+            q = query(collection(db, 'messages'), orderBy('timestamp', 'desc'));
+        } else {
+            // Parents see broadcast messages OR messages sent to them
+            q = query(
+                collection(db, 'messages'),
+                where('receiverId', 'in', [user.uid, 'broadcast']),
+                orderBy('timestamp', 'desc')
+            );
+        }
+
+        const unsubscribe = onSnapshot(q, (snapshot) => {
+            setMessages(snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() })));
+        }, (err) => console.log('Error fetching messages:', err));
         return unsubscribe;
     }, [user]);
 
@@ -72,14 +120,14 @@ export const DataProvider = ({ children }) => {
 
     // ACTIONS
 
-    const addActivity = async (activityData) => {
+    const addActivity = useCallback(async (activityData) => {
         await addDoc(collection(db, 'activities'), {
             ...activityData,
             createdAt: serverTimestamp()
         });
-    };
+    }, []);
 
-    const markAttendance = async (date, childId, status) => {
+    const markAttendance = useCallback(async (date, childId, status) => {
         // For simplicity, we create a new doc for every mark or update existing?
         // With Firestore, simplest is adding an event. But for the UI state we mapped,
         // let's just add/update a doc. A composite ID `date_childId` is good for simple overwrite.
@@ -102,32 +150,66 @@ export const DataProvider = ({ children }) => {
             status,
             updatedAt: serverTimestamp()
         });
-    };
+    }, []);
 
-    const addNotice = async (notice) => {
+    const addNotice = useCallback(async (notice) => {
         await addDoc(collection(db, 'notices'), {
             ...notice,
             createdAt: serverTimestamp()
         });
-    };
+    }, []);
 
-    const addChild = async (childData) => {
-        await addDoc(collection(db, 'children'), childData);
-    };
+    const addChild = useCallback(async (childData) => {
+        await addDoc(collection(db, 'children'), {
+            ...childData,
+            createdAt: serverTimestamp()
+        });
+    }, []);
 
-    const getChildById = (id) => childrenData.find(c => c.id === id);
+    const updateChild = useCallback(async (childId, childData) => {
+        const childRef = doc(db, 'children', childId);
+        await updateDoc(childRef, {
+            ...childData,
+            updatedAt: serverTimestamp()
+        });
+    }, []);
+
+    const deleteChild = useCallback(async (childId) => {
+        await deleteDoc(doc(db, 'children', childId));
+    }, []);
+
+    const sendMessage = useCallback(async (messageData) => {
+        if (!user) return;
+        await addDoc(collection(db, 'messages'), {
+            ...messageData,
+            senderId: user.uid,
+            timestamp: serverTimestamp()
+        });
+    }, [user]);
+
+    const deleteUser = useCallback(async (userId) => {
+        await deleteDoc(doc(db, 'users', userId));
+    }, []);
+
+    const getChildById = useCallback((id) => childrenData.find(c => c.id === id), [childrenData]);
 
     const value = React.useMemo(() => ({
         childrenData,
         activities,
         attendance,
         notices,
+        messages,
+        parents,
         getChildById,
         addActivity,
         markAttendance,
         addNotice,
-        addChild
-    }), [childrenData, activities, attendance, notices]);
+        addChild,
+        updateChild,
+        deleteChild,
+        sendMessage,
+        deleteUser
+    }), [childrenData, activities, attendance, notices, messages, parents]);
 
     return (
         <DataContext.Provider value={value}>

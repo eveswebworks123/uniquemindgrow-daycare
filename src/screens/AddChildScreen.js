@@ -7,26 +7,28 @@ import CustomButton from '../components/CustomButton';
 import { useData } from '../context/DataContext';
 import { SIZES } from '../constants/theme';
 
-const AddChildScreen = ({ navigation }) => {
-    const { addChild } = useData();
-    const [name, setName] = useState('');
-    const [age, setAge] = useState('');
-    const [cls, setCls] = useState('');
-    const [medical, setMedical] = useState('');
-    const [contact, setContact] = useState('');
-    const [parentId, setParentId] = useState(''); // In real app, select from dropdown of users
+const AddChildScreen = ({ navigation, route }) => {
+    const { addChild, updateChild } = useData();
+    const existingChild = route.params?.child;
+
+    const [name, setName] = useState(existingChild?.name || '');
+    const [age, setAge] = useState(existingChild?.age || '');
+    const [cls, setCls] = useState(existingChild?.class || '');
+    const [medical, setMedical] = useState(existingChild?.medicalNotes || '');
+    const [contact, setContact] = useState(existingChild?.emergencyContact || '');
+    const [parentId, setParentId] = useState(existingChild?.parentId || ''); // In real app, select from dropdown of users
 
     const [loading, setLoading] = useState(false);
 
     const handleSubmit = async () => {
         if (!name || !cls) {
-            Alert.alert('Missing Info', 'Please enter the Child\'s Name and Class.');
+            Alert.alert('Missing Info', 'Please enter Name and Class.');
             return;
         }
 
         setLoading(true);
         try {
-            await addChild({
+            const childData = {
                 fullName: name, // Standardizing on fullName
                 name: name,     // Keeping legacy for safety
                 age,
@@ -34,15 +36,22 @@ const AddChildScreen = ({ navigation }) => {
                 medicalNotes: medical,
                 emergencyContact: contact,
                 parentId: parentId || null,
-                createdAt: new Date().toISOString(), // Fallback if serverTimestamp fails
-                photo: 'https://via.placeholder.com/150'
-            });
-            Alert.alert('Success', 'Child Profile Created!', [
-                { text: 'OK', onPress: () => navigation.goBack() }
-            ]);
+                photo: existingChild?.photo || 'https://via.placeholder.com/150'
+            };
+
+            if (existingChild) {
+                await updateChild(existingChild.id, childData);
+                Alert.alert('Success', 'Profile Updated!', [{ text: 'OK', onPress: () => navigation.goBack() }]);
+            } else {
+                await addChild({
+                    ...childData,
+                    createdAt: new Date().toISOString(), // Fallback if serverTimestamp fails
+                });
+                Alert.alert('Success', 'Profile Created!', [{ text: 'OK', onPress: () => navigation.goBack() }]);
+            }
         } catch (e) {
             console.error(e);
-            Alert.alert('Error', 'Failed to save child. Please try again.\n' + e.message);
+            Alert.alert('Error', 'Failed to save.');
         } finally {
             setLoading(false);
         }
@@ -50,7 +59,7 @@ const AddChildScreen = ({ navigation }) => {
 
     return (
         <ScreenWrapper>
-            <Header title="Add New Child" showBack={true} />
+            <Header title={existingChild ? "Edit Profile" : "Add New Child"} showBack={true} />
             <ScrollView contentContainerStyle={styles.container}>
                 <CustomInput label="Full Name" value={name} onChangeText={setName} />
                 <CustomInput label="Age" value={age} onChangeText={setAge} />

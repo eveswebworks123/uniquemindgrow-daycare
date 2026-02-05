@@ -1,4 +1,5 @@
 import React from 'react';
+import { View, Text } from 'react-native';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { NavigationContainer } from '@react-navigation/native';
@@ -7,20 +8,28 @@ import { COLORS } from '../constants/theme';
 import { useAuth } from '../context/AuthContext';
 
 // Screens
-import LoginScreen from '../screens/LoginScreen';
-import ParentDashboard from '../screens/ParentDashboard';
-import StaffDashboard from '../screens/StaffDashboard';
-import AdminDashboard from '../screens/AdminDashboard';
-import ChildProfileScreen from '../screens/ChildProfileScreen';
-import AttendanceScreen from '../screens/AttendanceScreen';
-import ServicesScreen from '../screens/ServicesScreen';
-import AddChildScreen from '../screens/AddChildScreen';
-import ActivityLogScreen from '../screens/ActivityLogScreen';
-import NotificationsScreen from '../screens/NotificationsScreen';
-import SettingsScreen from '../screens/SettingsScreen';
-import ChildrenListScreen from '../screens/ChildrenListScreen';
-import ChatListScreen from '../screens/ChatListScreen';
-import ChatScreen from '../screens/ChatScreen';
+const LoginScreen = React.lazy(() => import('../screens/LoginScreen'));
+const ParentDashboard = React.lazy(() => import('../screens/ParentDashboard'));
+const StaffDashboard = React.lazy(() => import('../screens/StaffDashboard'));
+const AdminDashboard = React.lazy(() => import('../screens/AdminDashboard'));
+const ChildProfileScreen = React.lazy(() => import('../screens/ChildProfileScreen'));
+const AttendanceScreen = React.lazy(() => import('../screens/AttendanceScreen'));
+const ServicesScreen = React.lazy(() => import('../screens/ServicesScreen'));
+const AddChildScreen = React.lazy(() => import('../screens/AddChildScreen'));
+const ActivityLogScreen = React.lazy(() => import('../screens/ActivityLogScreen'));
+const NotificationsScreen = React.lazy(() => import('../screens/NotificationsScreen'));
+const SettingsScreen = React.lazy(() => import('../screens/SettingsScreen'));
+const ChildrenListScreen = React.lazy(() => import('../screens/ChildrenListScreen'));
+const ChatListScreen = React.lazy(() => import('../screens/ChatListScreen'));
+const ChatScreen = React.lazy(() => import('../screens/ChatScreen'));
+const ParentManagementScreen = React.lazy(() => import('../screens/ParentManagementScreen'));
+const MessagingScreen = React.lazy(() => import('../screens/MessagingScreen'));
+
+const LoadingFallback = () => (
+    <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: COLORS.background }}>
+        <Text style={{ marginTop: 10, color: COLORS.textLight }}>Loading...</Text>
+    </View>
+);
 
 const Stack = createNativeStackNavigator();
 const Tab = createBottomTabNavigator();
@@ -119,6 +128,8 @@ const AdminRootStack = () => (
         <Stack.Screen name="ChatList" component={ChatListScreen} />
         <Stack.Screen name="ChatDetails" component={ChatScreen} />
         <Stack.Screen name="Services" component={ServicesScreen} />
+        <Stack.Screen name="ParentManagement" component={ParentManagementScreen} />
+        <Stack.Screen name="Messaging" component={MessagingScreen} />
     </Stack.Navigator>
 );
 
@@ -139,7 +150,9 @@ const AppNavigator = () => {
 
     return (
         <NavigationContainer>
-            {NavigatorContent}
+            <React.Suspense fallback={<LoadingFallback />}>
+                {NavigatorContent}
+            </React.Suspense>
         </NavigationContainer>
     );
 };

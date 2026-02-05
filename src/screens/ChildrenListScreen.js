@@ -1,10 +1,12 @@
 import React from 'react';
-import { View, FlatList, StyleSheet, Text, TouchableOpacity, Image } from 'react-native';
+import { View, StyleSheet, Text, TouchableOpacity } from 'react-native';
+import { FlashList } from "@shopify/flash-list";
 import ScreenWrapper from '../components/ScreenWrapper';
 import Header from '../components/Header';
 import { useData } from '../context/DataContext';
 import { COLORS, SIZES } from '../constants/theme';
 import { Ionicons } from '@expo/vector-icons';
+import { Image } from 'expo-image';
 
 const ChildrenListScreen = ({ navigation }) => {
     const { childrenData } = useData();
@@ -15,7 +17,13 @@ const ChildrenListScreen = ({ navigation }) => {
             onPress={() => navigation.navigate('ChildProfile', { childId: item.id })}
         >
             <View style={styles.avatar}>
-                <Ionicons name="person" size={24} color={COLORS.surface} />
+                <Image
+                    style={styles.avatarImage}
+                    source={item.photo || 'https://via.placeholder.com/150'}
+                    placeholder={require('../../assets/icon.png')}
+                    contentFit="cover"
+                    transition={500}
+                />
             </View>
             <View style={styles.info}>
                 <Text style={styles.name}>{item.name}</Text>
@@ -28,11 +36,12 @@ const ChildrenListScreen = ({ navigation }) => {
     return (
         <ScreenWrapper>
             <Header title="All Children" />
-            <FlatList
+            <FlashList
                 data={childrenData}
                 keyExtractor={item => item.id}
                 renderItem={renderItem}
                 contentContainerStyle={styles.list}
+                estimatedItemSize={70}
             />
         </ScreenWrapper>
     );
@@ -56,9 +65,12 @@ const styles = StyleSheet.create({
         height: 40,
         borderRadius: 20,
         backgroundColor: COLORS.primary,
-        justifyContent: 'center',
-        alignItems: 'center',
+        overflow: 'hidden',
         marginRight: 12,
+    },
+    avatarImage: {
+        width: '100%',
+        height: '100%',
     },
     info: {
         flex: 1,
